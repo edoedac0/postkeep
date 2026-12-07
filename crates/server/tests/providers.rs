@@ -4571,7 +4571,9 @@ async fn gmail_accounts_work_through_the_gmail_api() {
     let message_id = draft["message_id"].as_str().unwrap();
     assert!(message_id.ends_with("@example.com") && !message_id.contains(['<', '>']));
 
-    let raw = format!("Message-ID: <{message_id}>\r\nSubject: Save only\r\n\r\nDraft body\r\n");
+    let raw = format!(
+        "Message-ID: <{message_id}>\r\nBcc: hidden@example.org\r\nSubject: Save only\r\n\r\nDraft body\r\n"
+    );
     Mock::given(method("GET"))
         .and(path("/gmail/gmail/v1/users/me/messages/18d2"))
         .and(query_param("format", "raw"))
@@ -4587,6 +4589,7 @@ async fn gmail_accounts_work_through_the_gmail_api() {
         .await;
     assert_eq!(readback["id"], "gmail.18d2");
     assert_eq!(readback["subject"], "Save only");
+    assert_eq!(readback["bcc"], json!(["hidden@example.org"]));
 
     gmail_draft()
         .and(RawContains(

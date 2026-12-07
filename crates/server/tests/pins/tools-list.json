@@ -1036,6 +1036,13 @@
               },
               "type": "array"
             },
+            "bcc": {
+              "description": "Blind carbon-copy recipients, present when the message keeps them, as a draft or a sent\ncopy usually does.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "body": {
               "description": "Body in the returned `body_format`. Empty when the selected part gives no readable text in\nthat format (see `body_note`).",
               "type": "string"

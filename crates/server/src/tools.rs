@@ -352,7 +352,7 @@ fn next_step(
             "these messages", "them", "messages",
         ),
         (None, "reply_to_message") => (
-            "this reply as you sent it: whom it answers, as get_message shows them, and its whole body".to_owned(),
+            "this reply as you sent it: whom it answers, as get_message shows them, any Cc and Bcc it adds, and its whole body".to_owned(),
             "this reply", "it", "message",
         ),
         _ => (
@@ -829,7 +829,6 @@ fn plain_message(
     Ok((message, uploads))
 }
 
-/// A plain-text reply, to `to` when given, with its uploads to read at the send.
 /// The recipients a reply names itself, beyond those derived from the original.
 struct ReplyRecipients<'a> {
     reply_all: bool,
@@ -838,6 +837,8 @@ struct ReplyRecipients<'a> {
     bcc: &'a [String],
 }
 
+/// A plain-text reply, to `to` when given, with any `cc` and `bcc`, and its uploads to read at
+/// the send.
 fn plain_reply(
     body: String,
     recipients: &ReplyRecipients<'_>,
@@ -1926,6 +1927,10 @@ pub struct MessageOutput {
     pub to: Vec<String>,
     /// Carbon-copy recipients.
     pub cc: Vec<String>,
+    /// Blind carbon-copy recipients, present when the message keeps them, as a draft or a sent
+    /// copy usually does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bcc: Vec<String>,
     /// Reply-To addresses.
     pub reply_to: Vec<String>,
     /// Subject.
@@ -3191,6 +3196,7 @@ impl MailTools {
             from_unclear,
             to: list(&headers.to),
             cc: list(&headers.cc),
+            bcc: list(&headers.bcc),
             reply_to: list(&headers.reply_to),
             subject: headers.subject.as_deref().map(visible),
             date: headers.date.map(|date| date.to_rfc3339()),
@@ -6360,7 +6366,10 @@ mod tests {
     fn confirming_a_send_always_requires_a_yes_to_the_exact_message() {
         for (tool, shown) in [
             (MailTools::send_message_tool_attr(), "with its recipients"),
-            (MailTools::reply_to_message_tool_attr(), "whom it answers"),
+            (
+                MailTools::reply_to_message_tool_attr(),
+                "any Cc and Bcc it adds",
+            ),
         ] {
             assert!(tool.description.as_deref().unwrap().contains(NOT_A_YES));
             let description = &tool.input_schema["properties"]["hold_id"]["description"];
