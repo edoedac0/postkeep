@@ -4508,7 +4508,12 @@ async fn gmail_accounts_work_through_the_gmail_api() {
 
     gmail_send()
         .and(RawContains(
-            vec!["Subject: Re: Plans", "In-Reply-To: <orig@example.net>"],
+            vec![
+                "Subject: Re: Plans",
+                "In-Reply-To: <orig@example.net>",
+                "Cc: dave@example.org",
+                "Bcc: erin@example.org",
+            ],
             Some("t1"),
         ))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": "18d1" })))
@@ -4519,7 +4524,10 @@ async fn gmail_accounts_work_through_the_gmail_api() {
         .call_ok(
             &token,
             "reply_to_message",
-            json!({ "id": "gmail.18c1", "body": "Works for me" }),
+            json!({
+                "id": "gmail.18c1", "body": "Works for me",
+                "cc": ["dave@example.org"], "bcc": ["erin@example.org"]
+            }),
         )
         .await;
 
@@ -4586,6 +4594,7 @@ async fn gmail_accounts_work_through_the_gmail_api() {
                 "Subject: Re: Plans",
                 "In-Reply-To: <orig@example.net>",
                 "References: <orig@example.net>",
+                "Bcc: erin@example.org",
             ],
             Some("t1"),
         ))
@@ -4600,7 +4609,8 @@ async fn gmail_accounts_work_through_the_gmail_api() {
             &token,
             "create_draft",
             json!({
-                "id": "gmail.18c1", "reply_all": true, "body": "Save this reply"
+                "id": "gmail.18c1", "reply_all": true, "body": "Save this reply",
+                "bcc": ["erin@example.org"]
             }),
         )
         .await;
@@ -6224,10 +6234,16 @@ async fn outlook_reply_all_draft(tool: &str) {
         .and(body_json(json!({
             "subject": "Re: Files", "body": {"contentType": "text", "content": reply},
             "toRecipients": [{"emailAddress": {"address": "replies@example.org"}}],
-            "ccRecipients": [{"emailAddress": {"address": "other@example.org"}}], "bccRecipients": [],
+            "ccRecipients": [
+                {"emailAddress": {"address": "other@example.org"}},
+                {"emailAddress": {"address": "added@example.org", "name": "Added"}},
+            ],
+            "bccRecipients": [{"emailAddress": {"address": "hidden@example.org"}}],
         })))
         .respond_with(ResponseTemplate::new(200))
-        .expect(1).mount(server).await;
+        .expect(1)
+        .mount(server)
+        .await;
     let send = tool == "reply_to_message";
     if send {
         outlook_draft_end(server, Some(202), None).await;
@@ -6237,6 +6253,8 @@ async fn outlook_reply_all_draft(tool: &str) {
             &token,
             tool,
             json!({"id": "graph.original", "reply_all": true, "body": reply,
+                "cc": ["Added <added@example.org>", "other@example.org"],
+                "bcc": ["hidden@example.org", "replies@example.org"],
                 "attachments": [{"filename": "mine.txt", "text": "mine"}]}),
         )
         .await;
